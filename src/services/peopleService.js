@@ -5,14 +5,27 @@ import {
 export async function listPeople() {
   const db = await getSupabase();
   if (!db) return [];
-  const {
-    data,
-    error
-  } = await db.from('people')
-    .select('id,employee_number,first_name,last_name,department,position,active,face_enrolled,face_enrolled_at,face_enrollment_path')
-    .order('last_name');
-  if (error) throw error;
-  return data ?? [];
+
+  const pageSize = 1000;
+  const people = [];
+
+  for (let start = 0;; start += pageSize) {
+    const {
+      data,
+      error
+    } = await db.from('people')
+      .select('id,employee_number,first_name,last_name,department,position,active,face_enrolled,face_enrolled_at,face_enrollment_path')
+      .order('last_name')
+      .order('employee_number')
+      .range(start, start + pageSize - 1);
+    if (error) throw error;
+
+    const page = data ?? [];
+    people.push(...page);
+    if (page.length < pageSize) break;
+  }
+
+  return people;
 }
 
 export async function addPerson(person) {

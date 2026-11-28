@@ -1,0 +1,7 @@
+[build]
+  publish = "."
+
+[[headers]]
+  for = "/src/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"

@@ -299,6 +299,33 @@ tbody tr:last-child td {
   flex-wrap: wrap;
 }
 
+.filter-toolbar {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: white;
+  margin-top: 18px;
+}
+
+.filter-toolbar input,
+.filter-toolbar select,
+.toolbar input,
+.toolbar select,
+.form-control {
+  min-width: 150px;
+  flex: 1 1 180px;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .toolbar input,
 .toolbar select,
 .form-control {

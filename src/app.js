@@ -124,7 +124,74 @@ function attendanceTable(rows) {
 async function people() {
   const rows = await listPeople();
   content.innerHTML =
-    `<div class="section-head"><div><h3>Employee register</h3><p class="muted small">Import the employee master list from Excel, then enroll faces individually.</p></div><div class="actions"><button class="btn" id="download-template">Download template</button><label class="btn" for="employee-file">Choose Excel file</label><input id="employee-file" type="file" accept=".xlsx,.xls" hidden><button class="btn" id="add-person">Add employee</button></div></div><div id="import-panel"></div>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Employee ID</th><th>First name</th><th>Last name</th><th>Department</th><th>Position</th><th>Face enrollment</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHTML(r.employee_number)}</td><td>${escapeHTML(r.first_name||'')}</td><td>${escapeHTML(r.last_name||'')}</td><td>${escapeHTML(r.department)}</td><td>${escapeHTML(r.position)}</td><td>${r.face_enrolled?'<span class="status">Enrolled</span>':'<span class="muted">Not enrolled</span>'}</td><td>${r.active?'Active':'Inactive'}</td><td><button class="btn" data-enroll="${escapeHTML(r.id)}">${r.face_enrolled?'Re-enroll':'Enroll face'}</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="card empty">No employees imported yet. Download the template and upload your employee Excel register.</div>'}<div id="modal"></div>`;
+    `<div class="section-head"><div><h3>Employee register</h3><p class="muted small">Import the employee master list from Excel, then enroll faces individually.</p></div><div class="actions"><button class="btn" id="download-template">Download template</button><label class="btn" for="employee-file">Choose Excel file</label><input id="employee-file" type="file" accept=".xlsx,.xls" hidden><button class="btn" id="add-person">Add employee</button></div></div><div id="import-panel"></div><div class="toolbar filter-toolbar"><input id="people-search" class="form-control" type="search" placeholder="Search employee or ID"><select id="people-department" class="form-control"><option value="">All departments</option></select><select id="people-position" class="form-control"><option value="">All positions</option></select><select id="people-status" class="form-control"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select><select id="people-page-size" class="form-control"><option value="10">10 per page</option><option value="25">25 per page</option><option value="50">50 per page</option></select></div><p id="people-count" class="muted small"></p><div id="people-table"></div><div id="people-pagination"></div><div id="modal"></div>`;
+
+  let currentPage = 1;
+  const uniqueDepartments = [...new Set(rows.map(r => r.department).filter(Boolean))].sort();
+  const uniquePositions = [...new Set(rows.map(r => r.position).filter(Boolean))].sort();
+  $('#people-department').insertAdjacentHTML('beforeend', uniqueDepartments.map(value =>
+    `<option value="${escapeHTML(value)}">${escapeHTML(value)}</option>`).join(''));
+  $('#people-position').insertAdjacentHTML('beforeend', uniquePositions.map(value =>
+    `<option value="${escapeHTML(value)}">${escapeHTML(value)}</option>`).join(''));
+
+  const renderPeopleTable = () => {
+    const query = $('#people-search').value.trim().toLowerCase();
+    const department = $('#people-department').value;
+    const position = $('#people-position').value;
+    const status = $('#people-status').value;
+    const pageSize = Number($('#people-page-size').value);
+
+    const filtered = rows.filter(r => {
+      const matchesQuery = !query || [
+        r.employee_number,
+        r.first_name,
+        r.last_name,
+        personName(r),
+        r.department,
+        r.position
+      ].some(value => String(value ?? '').toLowerCase().includes(query));
+      const matchesDepartment = !department || r.department === department;
+      const matchesPosition = !position || r.position === position;
+      const matchesStatus = !status || (status === 'active' ? r.active : !r.active);
+      return matchesQuery && matchesDepartment && matchesPosition && matchesStatus;
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    currentPage = Math.min(currentPage, totalPages);
+    const start = (currentPage - 1) * pageSize;
+    const pageRows = filtered.slice(start, start + pageSize);
+
+    $('#people-count').textContent =
+      `${filtered.length} employee${filtered.length === 1 ? '' : 's'} found`;
+    $('#people-table').innerHTML = pageRows.length ?
+      `<div class="table-wrap"><table><thead><tr><th>Employee ID</th><th>First name</th><th>Last name</th><th>Department</th><th>Position</th><th>Face enrollment</th><th>Status</th><th></th></tr></thead><tbody>${pageRows.map(r=>`<tr><td>${escapeHTML(r.employee_number)}</td><td>${escapeHTML(r.first_name||'')}</td><td>${escapeHTML(r.last_name||'')}</td><td>${escapeHTML(r.department)}</td><td>${escapeHTML(r.position)}</td><td>${r.face_enrolled?'<span class="status">Enrolled</span>':'<span class="muted">Not enrolled</span>'}</td><td>${r.active?'Active':'Inactive'}</td><td><button class="btn" data-enroll="${escapeHTML(r.id)}">${r.face_enrolled?'Re-enroll':'Enroll face'}</button></td></tr>`).join('')}</tbody></table></div>` :
+      '<div class="card empty">No employees match the selected filters.</div>';
+    $('#people-pagination').innerHTML =
+      `<div class="pagination"><button class="btn" id="people-prev" ${currentPage === 1 ? 'disabled' : ''}>Previous</button><span>Page ${currentPage} of ${totalPages}</span><button class="btn" id="people-next" ${currentPage === totalPages ? 'disabled' : ''}>Next</button></div>`;
+
+    $('#people-prev').onclick = () => {
+      if (currentPage > 1) {
+        currentPage--;
+        renderPeopleTable();
+      }
+    };
+    $('#people-next').onclick = () => {
+      if (currentPage < totalPages) {
+        currentPage++;
+        renderPeopleTable();
+      }
+    };
+    content.querySelectorAll('[data-enroll]').forEach(b => b.onclick = () =>
+      enrollmentModal(rows.find(r => r.id === b.dataset.enroll)));
+  };
+
+  ['people-search', 'people-department', 'people-position', 'people-status', 'people-page-size'].forEach(id => {
+    $('#' + id).addEventListener(id === 'people-search' ? 'input' : 'change', () => {
+      currentPage = 1;
+      renderPeopleTable();
+    });
+  });
+  renderPeopleTable();
   $('#download-template').onclick = downloadEmployeeTemplate;
   $('#add-person').onclick = personModal;
   $('#employee-file').onchange = async e => {
@@ -292,8 +359,59 @@ function attendance() {
 async function records() {
   const rows = await listToday();
   content.innerHTML =
-    `<div class="section-head"><h3>Today's attendance</h3><button class="btn" id="export-records">Export CSV</button></div>${attendanceTable(rows)}`;
-  $('#export-records').onclick = () => exportCSV(rows.map(r => ({
+    `<div class="section-head"><h3>Today's attendance</h3><button class="btn" id="export-records">Export CSV</button></div><div class="toolbar filter-toolbar"><input id="records-search" class="form-control" type="search" placeholder="Search employee or ID"><select id="records-department" class="form-control"><option value="">All departments</option></select><select id="records-page-size" class="form-control"><option value="10">10 per page</option><option value="25">25 per page</option><option value="50">50 per page</option></select></div><p id="records-count" class="muted small"></p><div id="records-table"></div><div id="records-pagination"></div>`;
+
+  let currentPage = 1;
+  let filteredRows = rows;
+  const departments = [...new Set(rows.map(r => r.people?.department).filter(Boolean))].sort();
+  $('#records-department').insertAdjacentHTML('beforeend', departments.map(value =>
+    `<option value="${escapeHTML(value)}">${escapeHTML(value)}</option>`).join(''));
+
+  const renderRecords = () => {
+    const query = $('#records-search').value.trim().toLowerCase();
+    const department = $('#records-department').value;
+    const pageSize = Number($('#records-page-size').value);
+    filteredRows = rows.filter(r => {
+      const matchesQuery = !query || [
+        r.people?.employee_number,
+        personName(r.people),
+        r.people?.department
+      ].some(value => String(value ?? '').toLowerCase().includes(query));
+      return matchesQuery && (!department || r.people?.department === department);
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+    currentPage = Math.min(currentPage, totalPages);
+    const start = (currentPage - 1) * pageSize;
+    const pageRows = filteredRows.slice(start, start + pageSize);
+    $('#records-count').textContent =
+      `${filteredRows.length} record${filteredRows.length === 1 ? '' : 's'} found`;
+    $('#records-table').innerHTML = attendanceTable(pageRows);
+    $('#records-pagination').innerHTML =
+      `<div class="pagination"><button class="btn" id="records-prev" ${currentPage === 1 ? 'disabled' : ''}>Previous</button><span>Page ${currentPage} of ${totalPages}</span><button class="btn" id="records-next" ${currentPage === totalPages ? 'disabled' : ''}>Next</button></div>`;
+    $('#records-prev').onclick = () => {
+      if (currentPage > 1) {
+        currentPage--;
+        renderRecords();
+      }
+    };
+    $('#records-next').onclick = () => {
+      if (currentPage < totalPages) {
+        currentPage++;
+        renderRecords();
+      }
+    };
+  };
+
+  ['records-search', 'records-department', 'records-page-size'].forEach(id => {
+    $('#' + id).addEventListener(id === 'records-search' ? 'input' : 'change', () => {
+      currentPage = 1;
+      renderRecords();
+    });
+  });
+  renderRecords();
+
+  $('#export-records').onclick = () => exportCSV(filteredRows.map(r => ({
     employee_number: r.people?.employee_number,
     name: personName(r.people),
     department: r.people?.department,

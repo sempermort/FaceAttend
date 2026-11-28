@@ -56,9 +56,22 @@ $('#nav').addEventListener('click', e => {
   if (!b) return;
   page = b.dataset.page;
   $('#sidebar').classList.remove('open');
+  $('#menu-toggle').setAttribute('aria-expanded', 'false');
   render();
 });
-$('#menu-toggle').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
+$('#menu-toggle').addEventListener('click', () => {
+  const isOpen = $('#sidebar').classList.toggle('open');
+  $('#menu-toggle').setAttribute('aria-expanded', String(isOpen));
+});
+$('#sidebar-backdrop').addEventListener('click', () => {
+  $('#sidebar').classList.remove('open');
+  $('#menu-toggle').setAttribute('aria-expanded', 'false');
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  $('#sidebar').classList.remove('open');
+  $('#menu-toggle').setAttribute('aria-expanded', 'false');
+});
 async function showApp() {
   auth.classList.add('hidden');
   app.classList.remove('hidden');

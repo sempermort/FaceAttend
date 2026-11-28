@@ -15,19 +15,22 @@ import {
   parseEmployeeWorkbook
 } from './utils/employeeExcelImport.js';
 import {
-  listToday
+  listToday,
+  recordFaceAttendance
 } from './services/attendanceService.js';
 import {
   exportCSV
 } from './utils/excelExport.js';
 import {
-  SUPABASE_CONFIGURED
+  SUPABASE_CONFIGURED,
+  DEEPFACE_API_URL
 } from './config/supabase.js';
 const $ = s => document.querySelector(s);
 const app = $('#app'),
   auth = $('#auth-screen'),
   content = $('#page-content');
 let page = 'dashboard';
+let attendanceStream;
 $('#today-label').textContent = new Date().toLocaleDateString(undefined, {
   weekday: 'short',
   year: 'numeric',
@@ -47,6 +50,7 @@ $('#login-form').addEventListener('submit', async e => {
   }
 });
 $('#logout').addEventListener('click', async () => {
+  stopAttendanceCamera();
   await signOut();
   app.classList.add('hidden');
   auth.classList.remove('hidden');
@@ -54,6 +58,7 @@ $('#logout').addEventListener('click', async () => {
 $('#nav').addEventListener('click', e => {
   const b = e.target.closest('[data-page]');
   if (!b) return;
+  if (page === 'attendance' && b.dataset.page !== 'attendance') stopAttendanceCamera();
   page = b.dataset.page;
   $('#sidebar').classList.remove('open');
   $('#menu-toggle').setAttribute('aria-expanded', 'false');
@@ -80,7 +85,7 @@ async function showApp() {
 const heading = {
   dashboard: ['Dashboard', 'Attendance overview'],
   people: ['People', 'Manage enrolled people'],
-  attendance: ['Attendance', 'Camera-based verification flow'],
+  attendance: ['Attendance', '1:1 face check and attendance recording'],
   records: ['Records', 'Attendance history'],
   reports: ['Reports', 'Export attendance data']
 };
@@ -93,7 +98,7 @@ async function render() {
   try {
     if (page === 'dashboard') await dashboard();
     else if (page === 'people') await people();
-    else if (page === 'attendance') attendance();
+    else if (page === 'attendance') await attendance();
     else if (page === 'records') await records();
     else reports();
   } catch (e) {
@@ -114,6 +119,45 @@ function escapeHTML(v) {
 function personName(person) {
   return [person?.first_name, person?.last_name].filter(Boolean).join(' ');
 }
+
+function speakThankYou() {
+  if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return 'unavailable';
+
+  const synthesis = window.speechSynthesis;
+  const voices = synthesis.getVoices();
+  const feminineVoice = voices.find(voice =>
+    /\b(female|woman|zira|samantha|victoria|ava|jenny|aria|susan|karen|serena|tessa|moira|emma|libby)\b/i
+      .test(voice.name));
+  const utterance = new SpeechSynthesisUtterance('Thank you.');
+
+  if (feminineVoice) {
+    utterance.voice = feminineVoice;
+    utterance.lang = feminineVoice.lang;
+  } else {
+    utterance.pitch = 1.2;
+  }
+  utterance.rate = 0.95;
+  synthesis.cancel();
+  synthesis.speak(utterance);
+  return feminineVoice ? 'feminine' : 'default';
+}
+
+function showEnrollmentSuccess(person, modalRoot) {
+  modalRoot.innerHTML =
+    `<div class="modal-backdrop"><section class="modal enrollment-success" role="status" aria-live="polite"><div class="success-mark" aria-hidden="true">✓</div><h3>Photo uploaded successfully</h3><p class="muted">Thank you, ${escapeHTML(personName(person))}.</p><p id="enrollment-voice-status" class="muted small"></p><button class="btn primary" id="enrollment-done">Done</button></section></div>`;
+
+  const voiceStatus = speakThankYou();
+  $('#enrollment-voice-status').textContent = {
+    feminine: 'Thank-you message played using a feminine voice.',
+    default: 'No feminine voice was detected; your browser’s default voice was used.',
+    unavailable: 'Speech playback is not available in this browser.'
+  }[voiceStatus];
+  $('#enrollment-done').onclick = async () => {
+    modalRoot.innerHTML = '';
+    await people();
+  };
+}
+
 async function dashboard() {
   const [p, a] = await Promise.all([listPeople(), listToday()]);
   content.innerHTML =
@@ -329,7 +373,7 @@ function personModal(person = null) {
 function enrollmentModal(person) {
   const m = $('#modal');
   m.innerHTML =
-    `<div class="modal-backdrop"><div class="modal"><h3>Face enrollment — ${escapeHTML(personName(person))}</h3><p class="muted small">Capture a clear, forward-facing photo in good lighting. This stores a private enrollment photo only; facial matching is not yet integrated.</p><div class="camera-box"><video id="enroll-video" autoplay playsinline muted></video><p id="enroll-placeholder">Camera preview</p></div><canvas id="enroll-canvas" hidden></canvas><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="enroll-consent"><span>I have informed this person and obtained their consent for this enrollment photo.</span></label><div id="enroll-msg" class="notice">Camera access requires HTTPS and permission.</div><div class="actions"><button class="btn" id="enroll-cancel">Cancel</button><button class="btn" id="enroll-start">Start camera</button><button class="btn primary" id="enroll-capture" disabled>Capture & save</button></div></div></div>`;
+    `<div class="modal-backdrop"><div class="modal"><h3>Face enrollment — ${escapeHTML(personName(person))}</h3><p class="muted small">Capture a clear, forward-facing photo in good lighting. This private photo is used as the reference for 1:1 attendance verification.</p><div class="camera-box"><video id="enroll-video" autoplay playsinline muted></video><p id="enroll-placeholder">Camera preview</p></div><canvas id="enroll-canvas" hidden></canvas><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="enroll-consent"><span>I have informed this person that the photo will be used for face-based attendance verification and obtained their consent.</span></label><div id="enroll-msg" class="notice">Camera access requires HTTPS and permission.</div><div class="actions"><button class="btn" id="enroll-cancel">Cancel</button><button class="btn" id="enroll-start">Start camera</button><button class="btn primary" id="enroll-capture" disabled>Capture & save</button></div></div></div>`;
   let stream;
   const video = $('#enroll-video');
   $('#enroll-cancel').onclick = () => {
@@ -370,8 +414,7 @@ function enrollmentModal(person) {
         $('#enroll-msg').textContent = 'Uploading enrollment photo…';
         await enrollFacePhoto(person.id, blob, $('#enroll-consent').checked);
         stream?.getTracks().forEach(t => t.stop());
-        m.innerHTML = '';
-        await people();
+        showEnrollmentSuccess(person, m);
       } catch (err) {
         $('#enroll-msg').textContent = err.message;
       }
@@ -379,25 +422,72 @@ function enrollmentModal(person) {
   };
 }
 
-function attendance() {
+function stopAttendanceCamera() {
+  attendanceStream?.getTracks().forEach(track => track.stop());
+  attendanceStream = undefined;
+}
+
+async function attendance() {
+  const people = await listPeople();
+  const enrolledPeople = people.filter(person =>
+    person.active && person.face_enrolled && person.face_enrollment_path
+  );
+  const apiConfigured = Boolean(DEEPFACE_API_URL);
   content.innerHTML =
-    `<div class="card"><h3>Face verification attendance</h3><div class="notice">Biometric verification is not yet enabled. This camera preview is a technical test only and does not identify people or record attendance.</div><div class="camera-box"><video id="camera-video" autoplay playsinline muted></video><p id="camera-placeholder">Camera preview will appear here</p></div><canvas id="camera-canvas"></canvas><div class="actions"><button class="btn primary" id="start-camera">Start camera</button><button class="btn" id="stop-camera">Stop camera</button></div><p id="camera-msg" class="muted small">Camera access requires HTTPS and permission.</p></div>`;
-  let stream;
+    `<div class="card"><h3>Face verification attendance</h3><div class="notice">Select an enrolled employee for a 1:1 face match. The captured image is sent to your configured private DeepFace backend and is not stored in attendance records. Its image anti-spoof check is probabilistic, not a guarantee of liveness; use appropriate consent and a non-biometric attendance alternative.</div>${!apiConfigured?'<p class="danger small">Verification is not available until DEEPFACE_API_URL is set in src/config/supabase.js and the backend is deployed.</p>':''}<label for="attendance-employee">Employee<select class="form-control" id="attendance-employee" ${enrolledPeople.length?'':'disabled'}><option value="">Select an enrolled employee</option>${enrolledPeople.map(person=>`<option value="${escapeHTML(person.id)}">${escapeHTML(person.employee_number)} — ${escapeHTML(personName(person))}</option>`).join('')}</select></label>${enrolledPeople.length?'':'<p class="muted small">No active employees with enrollment photos are available. Enroll a person from the People page first.</p>'}<div class="camera-box"><video id="camera-video" autoplay playsinline muted></video><p id="camera-placeholder">Camera preview will appear here</p></div><canvas id="camera-canvas" hidden></canvas><div class="actions"><button class="btn" id="start-camera" ${enrolledPeople.length && apiConfigured?'':'disabled'}>Start camera</button><button class="btn" id="stop-camera" disabled>Stop camera</button><button class="btn primary" id="verify-attendance" disabled>Verify & record attendance</button></div><p id="camera-msg" class="muted small" role="status">Camera access requires HTTPS and permission.</p></div>`;
   const video = $('#camera-video');
+  const employeeSelect = $('#attendance-employee');
+  const startButton = $('#start-camera');
+  const stopButton = $('#stop-camera');
+  const verifyButton = $('#verify-attendance');
+  const message = $('#camera-msg');
+  const updateVerifyButton = () => {
+    verifyButton.disabled = !apiConfigured || !employeeSelect.value || !attendanceStream;
+  };
+  employeeSelect.addEventListener('change', updateVerifyButton);
   $('#start-camera').onclick = async () => {
     try {
-      stream = await (await import('./camera/cameraService.js')).startCamera(video);
+      stopAttendanceCamera();
+      attendanceStream = await (await import('./camera/cameraService.js')).startCamera(video);
       $('#camera-placeholder').classList.add('hidden');
-      $('#camera-msg').textContent = 'Camera is active. Verification is not enabled yet.';
-    } catch (e) {
-      $('#camera-msg').textContent = e.message;
+      startButton.disabled = true;
+      stopButton.disabled = false;
+      message.textContent = "Camera is active. Center the selected employee's face and verify.";
+      updateVerifyButton();
+    } catch (error) {
+      message.textContent = error.message;
     }
   };
   $('#stop-camera').onclick = () => {
-    stream?.getTracks().forEach(t => t.stop());
+    stopAttendanceCamera();
     video.srcObject = null;
     $('#camera-placeholder').classList.remove('hidden');
-    $('#camera-msg').textContent = 'Camera stopped.';
+    startButton.disabled = !enrolledPeople.length || !apiConfigured;
+    stopButton.disabled = true;
+    message.textContent = 'Camera stopped.';
+    updateVerifyButton();
+  };
+  verifyButton.onclick = async () => {
+    verifyButton.disabled = true;
+    message.textContent = 'Checking the face and recording attendance…';
+    try {
+      const canvas = $('#camera-canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      if (!canvas.width || !canvas.height) throw new Error('The camera is not ready. Start it again and retry.');
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      const imageBlob = await new Promise((resolve, reject) => {
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not capture an image from the camera.')), 'image/jpeg', 0.9);
+      });
+      const result = await recordFaceAttendance(employeeSelect.value, imageBlob);
+      message.textContent = result.message || 'Face verified and attendance recorded.';
+      message.classList.add('notice');
+    } catch (error) {
+      message.textContent = error.message;
+      message.classList.remove('notice');
+    } finally {
+      updateVerifyButton();
+    }
   };
 }
 async function records() {

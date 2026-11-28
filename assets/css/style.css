@@ -523,6 +523,45 @@ tbody tr:last-child td {
   color: var(--red);
 }
 
+.enrollment-success {
+  text-align: center;
+}
+
+.enrollment-success h3 {
+  margin-bottom: 8px;
+}
+
+.success-mark {
+  width: 76px;
+  height: 76px;
+  margin: 8px auto 18px;
+  border: 5px solid #d5f1e2;
+  border-radius: 50%;
+  background: #e9f7ef;
+  color: var(--green);
+  display: grid;
+  place-items: center;
+  font-size: 42px;
+  font-weight: 700;
+  animation: success-pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes success-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+
+  70% {
+    transform: scale(1.12);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @media (max-width: 900px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -753,5 +792,6 @@ tbody tr:last-child td {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }

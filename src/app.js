@@ -214,7 +214,7 @@ async function people() {
   });
   renderPeopleTable();
   $('#download-template').onclick = downloadEmployeeTemplate;
-  $('#add-person').onclick = personModal;
+  $('#add-person').onclick = () => personModal();
   $('#employee-file').onchange = async e => {
     const file = e.target.files?.[0];
     if (!file) return;

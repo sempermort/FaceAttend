@@ -1,7 +1,18 @@
 const REQUIRED_HEADERS = ['Employee ID', 'First Name', 'Last Name', 'Department Name', 'Position Name'];
+const HEADER_ALIASES = {
+  'Employee ID': ['Employee ID', 'Employee No.', 'Employee Number'],
+  'First Name': ['First Name'],
+  'Last Name': ['Last Name'],
+  'Department Name': ['Department Name', 'Department'],
+  'Position Name': ['Position Name', 'Position']
+};
 
 function clean(value) {
   return String(value ?? '').trim();
+}
+
+function normalizeHeader(value) {
+  return clean(value).toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
 export async function parseEmployeeWorkbook(file) {
@@ -21,10 +32,21 @@ export async function parseEmployeeWorkbook(file) {
   });
   if (!matrix.length) throw new Error('The worksheet is empty.');
   const headers = matrix[0].map(clean);
-  const missing = REQUIRED_HEADERS.filter(h => !headers.includes(h));
+  const normalizedHeaders = headers.map(normalizeHeader);
+  const indexes = {};
+
+  for (const requiredHeader of REQUIRED_HEADERS) {
+    const aliases = HEADER_ALIASES[requiredHeader];
+    const normalizedAliasIndex = aliases
+      .map(normalizeHeader)
+      .map(name => normalizedHeaders.indexOf(name))
+      .find(index => index !== -1);
+    indexes[requiredHeader] = normalizedAliasIndex ?? -1;
+  }
+
+  const missing = REQUIRED_HEADERS.filter(h => indexes[h] === -1);
   if (missing.length) throw new Error(
-    `Missing required column(s): ${missing.join(', ')}. Use the exact template headings.`);
-  const indexes = Object.fromEntries(REQUIRED_HEADERS.map(h => [h, headers.indexOf(h)]));
+    `Missing required column(s): ${missing.join(', ')}. Download and use the current template or one of the supported header names.`);
   const seen = new Set();
   const rows = [];
   const issues = [];

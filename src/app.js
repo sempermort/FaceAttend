@@ -103,6 +103,14 @@ async function dashboard() {
   const [p, a] = await Promise.all([listPeople(), listToday()]);
   content.innerHTML =
     `<div class="grid"><div class="card"><div class="stat-label">Registered people</div><div class="stat-value">${p.length}</div><div class="stat-foot">Active roster</div></div><div class="card"><div class="stat-label">Present today</div><div class="stat-value">${a.length}</div><div class="stat-foot">Recorded entries</div></div><div class="card"><div class="stat-label">Attendance rate</div><div class="stat-value">${p.length?Math.round(a.length/p.length*100):0}%</div><div class="stat-foot">Based on roster size</div></div><div class="card"><div class="stat-label">Verification</div><div class="stat-value">—</div><div class="stat-foot">Face verification integration pending</div></div></div><div class="section-head"><h3>Recent attendance</h3><button class="btn" data-action="records">View records</button></div>${attendanceTable(a)}`;
+  content.insertAdjacentHTML(
+    'afterbegin',
+    '<div class="section-head"><div><h3>Employee roster</h3><p class="muted small">Download the template or import an employee Excel workbook.</p></div><button class="btn primary" data-action="people">Import employees</button></div>'
+  );
+  content.querySelector('[data-action="people"]').onclick = () => {
+    page = 'people';
+    render();
+  };
   content.querySelector('[data-action="records"]').onclick = () => {
     page = 'records';
     render();
@@ -116,8 +124,9 @@ function attendanceTable(rows) {
 async function people() {
   const rows = await listPeople();
   content.innerHTML =
-    `<div class="section-head"><div><h3>Employee register</h3><p class="muted small">Import the employee master list from Excel, then enroll faces individually.</p></div><div class="actions"><button class="btn" id="download-template">Download template</button><label class="btn" for="employee-file">Choose Excel file</label><input id="employee-file" type="file" accept=".xlsx,.xls" hidden></div></div><div id="import-panel"></div>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Employee ID</th><th>First name</th><th>Last name</th><th>Department</th><th>Position</th><th>Face enrollment</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHTML(r.employee_number)}</td><td>${escapeHTML(r.first_name||'')}</td><td>${escapeHTML(r.last_name||'')}</td><td>${escapeHTML(r.department)}</td><td>${escapeHTML(r.position)}</td><td>${r.face_enrolled?'<span class="status">Enrolled</span>':'<span class="muted">Not enrolled</span>'}</td><td>${r.active?'Active':'Inactive'}</td><td><button class="btn" data-enroll="${escapeHTML(r.id)}">${r.face_enrolled?'Re-enroll':'Enroll face'}</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="card empty">No employees imported yet. Download the template and upload your employee Excel register.</div>'}<div id="modal"></div>`;
+    `<div class="section-head"><div><h3>Employee register</h3><p class="muted small">Import the employee master list from Excel, then enroll faces individually.</p></div><div class="actions"><button class="btn" id="download-template">Download template</button><label class="btn" for="employee-file">Choose Excel file</label><input id="employee-file" type="file" accept=".xlsx,.xls" hidden><button class="btn" id="add-person">Add employee</button></div></div><div id="import-panel"></div>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Employee ID</th><th>First name</th><th>Last name</th><th>Department</th><th>Position</th><th>Face enrollment</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHTML(r.employee_number)}</td><td>${escapeHTML(r.first_name||'')}</td><td>${escapeHTML(r.last_name||'')}</td><td>${escapeHTML(r.department)}</td><td>${escapeHTML(r.position)}</td><td>${r.face_enrolled?'<span class="status">Enrolled</span>':'<span class="muted">Not enrolled</span>'}</td><td>${r.active?'Active':'Inactive'}</td><td><button class="btn" data-enroll="${escapeHTML(r.id)}">${r.face_enrolled?'Re-enroll':'Enroll face'}</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="card empty">No employees imported yet. Download the template and upload your employee Excel register.</div>'}<div id="modal"></div>`;
   $('#download-template').onclick = downloadEmployeeTemplate;
+  $('#add-person').onclick = personModal;
   $('#employee-file').onchange = async e => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -188,10 +197,12 @@ function personModal() {
     e.preventDefault();
     const f = new FormData(e.target);
     try {
+      const firstName = String(f.get('first_name') ?? '').trim();
+      const lastName = String(f.get('last_name') ?? '').trim();
       await addPerson({
         employee_number: f.get('employee_number'),
-        first_name: f.get('first_name'),
-        last_name: f.get('last_name'),
+        first_name: firstName,
+        last_name: lastName,
         department: f.get('department') || null,
         position: f.get('position') || null,
         active: true

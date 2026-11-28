@@ -6,3 +6,5 @@ alter table public.people add column if not exists position text;
 alter table public.people add column if not exists face_enrolled boolean not null default false;
 alter table public.people add column if not exists face_enrolled_at timestamptz;
 alter table public.people add column if not exists face_enrollment_path text;
+
+alter table public.people drop column if exists full_name;

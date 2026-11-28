@@ -17,7 +17,7 @@ create table if not exists public.people (
 );
 create table if not exists public.attendance (
   id uuid primary key default gen_random_uuid(),
-  person_id uuid not null references public.people(id),
+  person_id uuid not null references public.people(id) on delete cascade,
   recorded_by uuid references auth.users(id),
   attendance_date date not null default current_date,
   check_in timestamptz not null default now(),
@@ -35,6 +35,7 @@ create policy "profile self insert" on public.profiles for insert to authenticat
 create policy "authenticated roster read" on public.people for select to authenticated using (true);
 create policy "authenticated roster insert" on public.people for insert to authenticated with check (true);
 create policy "authenticated roster update" on public.people for update to authenticated using (true) with check (true);
+create policy "authenticated roster delete" on public.people for delete to authenticated using (true);
 create policy "authenticated attendance read" on public.attendance for select to authenticated using (true);
 create policy "authenticated attendance insert" on public.attendance for insert to authenticated with check (recorded_by=auth.uid());
 -- Photo storage and biometric data are intentionally not included in this starter schema.

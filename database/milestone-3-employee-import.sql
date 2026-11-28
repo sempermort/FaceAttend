@@ -8,3 +8,12 @@ alter table public.people add column if not exists face_enrolled_at timestamptz;
 alter table public.people add column if not exists face_enrollment_path text;
 
 alter table public.people drop column if exists full_name;
+
+alter table public.attendance
+  drop constraint if exists attendance_person_id_fkey,
+  add constraint attendance_person_id_fkey
+  foreign key (person_id) references public.people(id) on delete cascade;
+
+drop policy if exists "authenticated roster delete" on public.people;
+create policy "authenticated roster delete" on public.people
+  for delete to authenticated using (true);

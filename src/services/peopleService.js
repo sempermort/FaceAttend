@@ -9,7 +9,7 @@ export async function listPeople() {
     data,
     error
   } = await db.from('people')
-    .select('id,employee_number,first_name,last_name,department,position,active,face_enrolled,face_enrolled_at')
+    .select('id,employee_number,first_name,last_name,department,position,active,face_enrolled,face_enrolled_at,face_enrollment_path')
     .order('last_name');
   if (error) throw error;
   return data ?? [];
@@ -24,6 +24,36 @@ export async function addPerson(person) {
   } = await db.from('people').insert(person).select().single();
   if (error) throw error;
   return data;
+}
+
+export async function updatePerson(personId, changes) {
+  const db = await getSupabase();
+  if (!db) throw new Error('Configure Supabase first.');
+  const {
+    data,
+    error
+  } = await db.from('people').update(changes).eq('id', personId).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deletePerson(person) {
+  const db = await getSupabase();
+  if (!db) throw new Error('Configure Supabase first.');
+  const {
+    data,
+    error
+  } = await db.from('people').delete().eq('id', person.id).select('id').single();
+  if (error) throw error;
+  if (!data) throw new Error('Employee was not found or you do not have permission to delete it.');
+
+  if (!person.face_enrollment_path) return;
+  const {
+    error: photoError
+  } = await db.storage.from('face-enrollment').remove([person.face_enrollment_path]);
+  return photoError ? {
+    photoCleanupError: photoError.message
+  } : undefined;
 }
 
 // Employee ID is the stable key. Existing IDs are updated; new IDs are inserted.

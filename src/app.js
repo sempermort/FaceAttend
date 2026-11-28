@@ -6,6 +6,8 @@ import {
 import {
   listPeople,
   addPerson,
+  updatePerson,
+  deletePerson,
   importPeople,
   enrollFacePhoto
 } from './services/peopleService.js';
@@ -164,7 +166,7 @@ async function people() {
     $('#people-count').textContent =
       `${filtered.length} employee${filtered.length === 1 ? '' : 's'} found`;
     $('#people-table').innerHTML = pageRows.length ?
-      `<div class="table-wrap"><table><thead><tr><th>Employee ID</th><th>First name</th><th>Last name</th><th>Department</th><th>Position</th><th>Face enrollment</th><th>Status</th><th></th></tr></thead><tbody>${pageRows.map(r=>`<tr><td>${escapeHTML(r.employee_number)}</td><td>${escapeHTML(r.first_name||'')}</td><td>${escapeHTML(r.last_name||'')}</td><td>${escapeHTML(r.department)}</td><td>${escapeHTML(r.position)}</td><td>${r.face_enrolled?'<span class="status">Enrolled</span>':'<span class="muted">Not enrolled</span>'}</td><td>${r.active?'Active':'Inactive'}</td><td><button class="btn" data-enroll="${escapeHTML(r.id)}">${r.face_enrolled?'Re-enroll':'Enroll face'}</button></td></tr>`).join('')}</tbody></table></div>` :
+      `<div class="table-wrap"><table><thead><tr><th>Employee ID</th><th>First name</th><th>Last name</th><th>Department</th><th>Position</th><th>Face enrollment</th><th>Status</th><th>Actions</th></tr></thead><tbody>${pageRows.map(r=>`<tr><td>${escapeHTML(r.employee_number)}</td><td>${escapeHTML(r.first_name||'')}</td><td>${escapeHTML(r.last_name||'')}</td><td>${escapeHTML(r.department)}</td><td>${escapeHTML(r.position)}</td><td>${r.face_enrolled?'<span class="status">Enrolled</span>':'<span class="muted">Not enrolled</span>'}</td><td>${r.active?'Active':'Inactive'}</td><td><div class="row-actions"><button class="btn" data-enroll="${escapeHTML(r.id)}">${r.face_enrolled?'Re-enroll':'Enroll face'}</button><button class="btn" data-edit-person="${escapeHTML(r.id)}">Edit</button><button class="btn danger-button" data-delete-person="${escapeHTML(r.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>` :
       '<div class="card empty">No employees match the selected filters.</div>';
     $('#people-pagination').innerHTML =
       `<div class="pagination"><button class="btn" id="people-prev" ${currentPage === 1 ? 'disabled' : ''}>Previous</button><span>Page ${currentPage} of ${totalPages}</span><button class="btn" id="people-next" ${currentPage === totalPages ? 'disabled' : ''}>Next</button></div>`;
@@ -183,6 +185,25 @@ async function people() {
     };
     content.querySelectorAll('[data-enroll]').forEach(b => b.onclick = () =>
       enrollmentModal(rows.find(r => r.id === b.dataset.enroll)));
+    content.querySelectorAll('[data-edit-person]').forEach(b => b.onclick = () =>
+      personModal(rows.find(r => r.id === b.dataset.editPerson)));
+    content.querySelectorAll('[data-delete-person]').forEach(b => b.onclick = async () => {
+      const person = rows.find(r => r.id === b.dataset.deletePerson);
+      if (!person) return;
+      const name = personName(person) || person.employee_number;
+      if (!confirm(`Permanently delete ${name}? Their attendance history will also be deleted.`)) return;
+      b.disabled = true;
+      try {
+        const result = await deletePerson(person);
+        if (result?.photoCleanupError) {
+          alert(`Employee and attendance history were deleted, but the enrollment photo could not be removed: ${result.photoCleanupError}`);
+        }
+        await people();
+      } catch (error) {
+        b.disabled = false;
+        alert(`Unable to delete employee: ${error.message}`);
+      }
+    });
   };
 
   ['people-search', 'people-department', 'people-position', 'people-status', 'people-page-size'].forEach(id => {
@@ -209,8 +230,6 @@ async function people() {
     }
     e.target.value = '';
   };
-  content.querySelectorAll('[data-enroll]').forEach(b => b.onclick = () => enrollmentModal(rows.find(r => r.id === b
-    .dataset.enroll)));
 }
 
 function downloadEmployeeTemplate() {
@@ -255,10 +274,11 @@ function showImportPreview(parsed) {
   };
 }
 
-function personModal() {
+function personModal(person = null) {
   const m = $('#modal');
+  const editing = Boolean(person);
   m.innerHTML =
-    `<div class="modal-backdrop"><form class="modal" id="person-form"><h3>Add person</h3><label>Employee number<input name="employee_number" required></label><label>First name<input name="first_name" required></label><label>Last name<input name="last_name" required></label><label>Department<input name="department"></label><label>Position<input name="position"></label><div class="notice">Register the employee first. Face enrollment is a separate consent-based step.</div><div class="actions"><button class="btn" type="button" id="cancel">Cancel</button><button class="btn primary" type="submit">Save person</button></div></form></div>`;
+    `<div class="modal-backdrop"><form class="modal" id="person-form"><h3>${editing ? 'Edit employee' : 'Add person'}</h3><label>Employee number<input name="employee_number" required value="${escapeHTML(person?.employee_number || '')}"></label><label>First name<input name="first_name" required value="${escapeHTML(person?.first_name || '')}"></label><label>Last name<input name="last_name" required value="${escapeHTML(person?.last_name || '')}"></label><label>Department<input name="department" value="${escapeHTML(person?.department || '')}"></label><label>Position<input name="position" value="${escapeHTML(person?.position || '')}"></label><label>Status<select name="active"><option value="true" ${!person || person.active ? 'selected' : ''}>Active</option><option value="false" ${person && !person.active ? 'selected' : ''}>Inactive</option></select></label>${editing ? '' : '<div class="notice">Register the employee first. Face enrollment is a separate consent-based step.</div>'}<p id="person-form-error" class="danger small"></p><div class="actions"><button class="btn" type="button" id="cancel">Cancel</button><button class="btn primary" type="submit">${editing ? 'Save changes' : 'Save person'}</button></div></form></div>`;
   $('#cancel').onclick = () => m.innerHTML = '';
   $('#person-form').onsubmit = async e => {
     e.preventDefault();
@@ -266,18 +286,20 @@ function personModal() {
     try {
       const firstName = String(f.get('first_name') ?? '').trim();
       const lastName = String(f.get('last_name') ?? '').trim();
-      await addPerson({
+      const changes = {
         employee_number: f.get('employee_number'),
         first_name: firstName,
         last_name: lastName,
         department: f.get('department') || null,
         position: f.get('position') || null,
-        active: true
-      });
+        active: f.get('active') === 'true'
+      };
+      if (editing) await updatePerson(person.id, changes);
+      else await addPerson(changes);
       m.innerHTML = '';
       await people();
     } catch (err) {
-      alert(err.message);
+      $('#person-form-error').textContent = err.message;
     }
   };
 }

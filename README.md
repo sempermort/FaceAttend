@@ -46,6 +46,6 @@ Run the Milestone 2 additions at the end of `database/schema.sql` in Supabase SQ
 
 The People page now imports `.xlsx`/`.xls` workbooks using these exact headers: `Employee ID`, `First Name`, `Last Name`, `Department Name`, `Position Name`. Download the in-app template first. Rows missing Employee ID, First Name, or Last Name and duplicate IDs within the workbook are skipped and reported. Existing Employee IDs are upserted (updated); new IDs are inserted. Importing the roster does not overwrite face-enrollment fields.
 
-Before using this feature against Supabase, run `database/milestone-3-employee-import.sql` once. SheetJS is loaded from jsDelivr, so the Excel import requires an internet connection. Store Employee IDs as text in Excel if leading zeros are significant.
+Before using this feature against Supabase, run `database/milestone-3-employee-import.sql` once. This migration adds `first_name`, `last_name`, `position`, and the face-enrollment metadata columns. SheetJS is loaded from jsDelivr, so the Excel import requires an internet connection. Store Employee IDs as text in Excel if leading zeros are significant.
 
 **Biometric note:** the current enrollment screen captures a consented enrollment photograph. A photograph is not itself a face template. Actual face-template generation and matching must be performed by a vetted biometric verification service in a protected backend, with consent, access controls, retention/deletion rules, and a non-biometric attendance alternative.

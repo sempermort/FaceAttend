@@ -28,3 +28,24 @@ Use a local static web server (not `file://`):
 - CSV export currently covers today's attendance only; XLSX is planned.
 - RLS policies are starter policies for a single trusted workspace, not production-ready multi-tenant controls.
 - Biometric data and enrollment are not implemented. Before deployment, review consent, alternatives, security, retention, applicable laws, and vendor/service requirements.
+
+## Milestone 2 — Employee registration & enrollment photo
+
+- Registration now supports Employee No., Full name, Department, and Position.
+- The roster shows enrollment status and an Enroll/Re-enroll action.
+- Enrollment requests explicit confirmation and captures a still photo using the phone's front camera.
+- Captured enrollment photos are uploaded to the private `face-enrollment` Storage bucket under a user-scoped folder; the database stores enrollment status and photo path metadata.
+- This is photo enrollment only, not face recognition or liveness detection. Do not use this flow as an attendance decision until a vetted verification service, spoof-resistant liveness, policies, and alternative attendance method are implemented and tested.
+
+### Apply the Milestone 2 SQL
+
+Run the Milestone 2 additions at the end of `database/schema.sql` in Supabase SQL Editor. If the base schema was already applied, the ALTER TABLE and bucket setup additions can be run separately.
+
+
+## Milestone 3 — Excel employee import
+
+The People page now imports `.xlsx`/`.xls` workbooks using these exact headers: `Employee ID`, `First Name`, `Last Name`, `Department Name`, `Position Name`. Download the in-app template first. Rows missing Employee ID, First Name, or Last Name and duplicate IDs within the workbook are skipped and reported. Existing Employee IDs are upserted (updated); new IDs are inserted. Importing the roster does not overwrite face-enrollment fields.
+
+Before using this feature against Supabase, run `database/milestone-3-employee-import.sql` once. SheetJS is loaded from jsDelivr, so the Excel import requires an internet connection. Store Employee IDs as text in Excel if leading zeros are significant.
+
+**Biometric note:** the current enrollment screen captures a consented enrollment photograph. A photograph is not itself a face template. Actual face-template generation and matching must be performed by a vetted biometric verification service in a protected backend, with consent, access controls, retention/deletion rules, and a non-biometric attendance alternative.

@@ -1,40 +1,105 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#102a43" />
-  <title>FaceAttend | Attendance Management</title>
-  <link rel="stylesheet" href="assets/css/style.css" />
-</head>
-<body>
-  <div id="auth-screen" class="auth-screen">
-    <form id="login-form" class="auth-card">
-      <div class="brand-mark">FA</div>
-      <h1>FaceAttend</h1><p class="muted">Attendance management workspace</p>
-      <label>Email<input id="email" type="email" autocomplete="username" required placeholder="you@example.com" /></label>
-      <label>Password<input id="password" type="password" autocomplete="current-password" required placeholder="Your password" /></label>
-      <button class="primary full" type="submit">Sign in</button>
-      <p id="auth-message" class="muted small">Configure Supabase to enable authentication.</p>
-    </form>
-  </div>
-  <div id="app" class="app-shell hidden">
-    <aside class="sidebar" id="sidebar">
-      <div class="brand"><div class="brand-mark">FA</div><div><strong>FaceAttend</strong><small>Attendance workspace</small></div></div>
-      <nav id="nav">
-        <button class="nav-item active" data-page="dashboard"><span>▦</span> Dashboard</button>
-        <button class="nav-item" data-page="people"><span>♙</span> People</button>
-        <button class="nav-item" data-page="attendance"><span>◉</span> Attendance</button>
-        <button class="nav-item" data-page="records"><span>▤</span> Records</button>
-        <button class="nav-item" data-page="reports"><span>⇩</span> Reports</button>
-      </nav>
-      <div class="sidebar-bottom"><div class="user-chip"><div class="avatar">U</div><div><strong id="user-label">User</strong><small>Workspace account</small></div></div><button id="logout" class="nav-item">↪ Sign out</button></div>
-    </aside>
-    <main class="main">
-      <header class="topbar"><button id="menu-toggle" class="icon-button" aria-label="Toggle navigation">☰</button><div><h2 id="page-title">Dashboard</h2><p id="page-subtitle">Attendance overview</p></div><div class="top-actions"><span id="today-label"></span></div></header>
-      <div id="page-content" class="content"></div>
-    </main>
-  </div>
-  <script type="module" src="src/app.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#102a43" />
+    <title>FaceAttend | Attendance Management</title>
+    <link rel="stylesheet" href="assets/css/style.css" />
+  </head>
+  <body>
+    <div id="auth-screen" class="auth-screen">
+      <form id="login-form" class="auth-card">
+        <div class="brand-mark">FA</div>
+        <h1>FaceAttend</h1>
+        <p class="muted">Attendance management workspace</p>
+        <label>
+          Email
+          <input
+            id="email"
+            type="email"
+            autocomplete="username"
+            required
+            placeholder="you@example.com"
+          />
+        </label>
+        <label>
+          Password
+          <input
+            id="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            placeholder="Your password"
+          />
+        </label>
+        <button class="primary full" type="submit">Sign in</button>
+        <p id="auth-message" class="muted small">
+          Configure Supabase to enable authentication.
+        </p>
+      </form>
+    </div>
+
+    <div id="app" class="app-shell hidden">
+      <aside class="sidebar" id="sidebar">
+        <div class="brand">
+          <div class="brand-mark">FA</div>
+          <div>
+            <strong>FaceAttend</strong>
+            <small>Attendance workspace</small>
+          </div>
+        </div>
+        <nav id="nav">
+          <button class="nav-item active" data-page="dashboard">
+            <span>▦</span> Dashboard
+          </button>
+          <button class="nav-item" data-page="people">
+            <span>♙</span> People
+          </button>
+          <button class="nav-item" data-page="attendance">
+            <span>◉</span> Attendance
+          </button>
+          <button class="nav-item" data-page="records">
+            <span>▤</span> Records
+          </button>
+          <button class="nav-item" data-page="reports">
+            <span>⇩</span> Reports
+          </button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="user-chip">
+            <div class="avatar">U</div>
+            <div>
+              <strong id="user-label">User</strong>
+              <small>Workspace account</small>
+            </div>
+          </div>
+          <button id="logout" class="nav-item">↪ Sign out</button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <button
+            id="menu-toggle"
+            class="icon-button"
+            aria-label="Toggle navigation"
+          >
+            ☰
+          </button>
+          <div>
+            <h2 id="page-title">Dashboard</h2>
+            <p id="page-subtitle">Attendance overview</p>
+          </div>
+          <div class="top-actions">
+            <span id="today-label"></span>
+          </div>
+        </header>
+        <div id="page-content" class="content"></div>
+      </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script type="module" src="src/app.js"></script>
+  </body>
 </html>

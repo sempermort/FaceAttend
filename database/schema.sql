@@ -1,14 +1,17 @@
 -- FaceAttend starter schema. Apply through Supabase SQL Editor.
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  full_name text,
+  first_name text,
+  last_name text,
   created_at timestamptz not null default now()
 );
 create table if not exists public.people (
   id uuid primary key default gen_random_uuid(),
   employee_number text not null unique,
-  full_name text not null,
+  first_name text not null,
+  last_name text not null,
   department text,
+  position text,
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -35,3 +38,28 @@ create policy "authenticated roster update" on public.people for update to authe
 create policy "authenticated attendance read" on public.attendance for select to authenticated using (true);
 create policy "authenticated attendance insert" on public.attendance for insert to authenticated with check (recorded_by=auth.uid());
 -- Photo storage and biometric data are intentionally not included in this starter schema.
+
+-- Milestone 2: employee position and consent-based enrollment photo metadata.
+alter table public.people add column if not exists position text;
+alter table public.people add column if not exists face_enrolled boolean not null default false;
+alter table public.people add column if not exists face_enrolled_at timestamptz;
+alter table public.people add column if not exists face_enrollment_path text;
+
+-- Private storage bucket for enrollment photos. Do not make this bucket public.
+insert into storage.buckets (id,name,public)
+values ('face-enrollment','face-enrollment',false)
+on conflict (id) do nothing;
+
+-- Photos are stored under a first path segment equal to the signed-in user's UUID.
+create policy "face enrollment owner upload" on storage.objects
+for insert to authenticated with check (
+  bucket_id='face-enrollment' and (storage.foldername(name))[1]=auth.uid()::text
+);
+create policy "face enrollment owner read" on storage.objects
+for select to authenticated using (
+  bucket_id='face-enrollment' and (storage.foldername(name))[1]=auth.uid()::text
+);
+create policy "face enrollment owner delete" on storage.objects
+for delete to authenticated using (
+  bucket_id='face-enrollment' and (storage.foldername(name))[1]=auth.uid()::text
+);

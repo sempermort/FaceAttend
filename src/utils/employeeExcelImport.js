@@ -4,9 +4,10 @@ function clean(value) {
   return String(value ?? '').trim();
 }
 
-export function parseEmployeeWorkbook(file) {
+export async function parseEmployeeWorkbook(file) {
   if (!window.XLSX) throw new Error('Excel library did not load. Check your internet connection and reload.');
-  const workbook = window.XLSX.read(file, {
+  const buffer = await file.arrayBuffer();
+  const workbook = window.XLSX.read(buffer, {
     type: 'array',
     cellText: true,
     cellDates: false

@@ -27,21 +27,36 @@ export async function addPerson(person) {
 }
 
 // Employee ID is the stable key. Existing IDs are updated; new IDs are inserted.
-export async function importPeople(rows) {
+export async function importPeople(rows, onProgress) {
   const db = await getSupabase();
   if (!db) throw new Error('Configure Supabase first.');
   if (!rows.length) return {
     count: 0
   };
-  const {
-    data,
-    error
-  } = await db.from('people').upsert(rows, {
-    onConflict: 'employee_number'
-  }).select('id');
-  if (error) throw error;
+
+  const batchSize = 100;
+  let imported = 0;
+
+  for (let start = 0; start < rows.length; start += batchSize) {
+    const batch = rows.slice(start, start + batchSize);
+    const {
+      data,
+      error
+    } = await db.from('people').upsert(batch, {
+      onConflict: 'employee_number'
+    }).select('id');
+
+    if (error) throw error;
+    imported += data?.length ?? batch.length;
+    onProgress?.({
+      completed: Math.min(start + batch.length, rows.length),
+      total: rows.length,
+      percent: Math.round(Math.min(start + batch.length, rows.length) / rows.length * 100)
+    });
+  }
+
   return {
-    count: data?.length ?? rows.length
+    count: imported
   };
 }
 

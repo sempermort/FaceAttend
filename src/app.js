@@ -122,10 +122,14 @@ async function people() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const parsed = parseEmployeeWorkbook(file);
+      const panel = $('#import-panel');
+      panel.innerHTML =
+        '<div class="card"><p class="muted small">Reading Excel workbook…</p></div>';
+      const parsed = await parseEmployeeWorkbook(file);
       showImportPreview(parsed);
     } catch (err) {
       alert(err.message);
+      $('#import-panel').innerHTML = '';
     }
     e.target.value = '';
   };
@@ -145,15 +149,27 @@ function showImportPreview(parsed) {
   const panel = $('#import-panel');
   const preview = parsed.rows.slice(0, 8);
   panel.innerHTML =
-    `<div class="card"><div class="section-head"><div><h3>Import preview</h3><p class="muted small">${parsed.rows.length} valid rows · ${parsed.issues.length} rows with errors · ${parsed.total} non-header rows</p></div><button class="btn" id="cancel-import">Cancel</button></div>${parsed.issues.length?`<div class="notice">Rows with errors will be skipped. ${parsed.issues.slice(0,5).map(x=>`<div>Row ${x.row} (${escapeHTML(x.employee_number)}): ${escapeHTML(x.errors.join(', '))}</div>`).join('')}</div>`:''}<div class="table-wrap"><table><thead><tr><th>Employee ID</th><th>First name</th><th>Last name</th><th>Department</th><th>Position</th></tr></thead><tbody>${preview.map(r=>`<tr><td>${escapeHTML(r.employee_number)}</td><td>${escapeHTML(r.first_name)}</td><td>${escapeHTML(r.last_name)}</td><td>${escapeHTML(r.department)}</td><td>${escapeHTML(r.position)}</td></tr>`).join('')}</tbody></table></div><p class="muted small">Showing up to 8 valid rows. Existing Employee IDs will be updated; new IDs will be inserted. Face enrollment data is not changed by importing the roster.</p><div class="actions"><button class="btn primary" id="confirm-import" ${parsed.rows.length?'':'disabled'}>Import ${parsed.rows.length} employees</button></div><p id="import-status" class="muted small"></p></div>`;
+    `<div class="card"><div class="section-head"><div><h3>Import preview</h3><p class="muted small">${parsed.rows.length} valid rows · ${parsed.issues.length} rows with errors · ${parsed.total} non-header rows</p></div><button class="btn" id="cancel-import">Cancel</button></div>${parsed.issues.length?`<div class="notice">Rows with errors will be skipped. ${parsed.issues.slice(0,5).map(x=>`<div>Row ${x.row} (${escapeHTML(x.employee_number)}): ${escapeHTML(x.errors.join(', '))}</div>`).join('')}</div>`:''}<div class="table-wrap"><table><thead><tr><th>Employee ID</th><th>First name</th><th>Last name</th><th>Department</th><th>Position</th></tr></thead><tbody>${preview.map(r=>`<tr><td>${escapeHTML(r.employee_number)}</td><td>${escapeHTML(r.first_name)}</td><td>${escapeHTML(r.last_name)}</td><td>${escapeHTML(r.department)}</td><td>${escapeHTML(r.position)}</td></tr>`).join('')}</tbody></table></div><p class="muted small">Showing up to 8 valid rows. Existing Employee IDs will be updated; new IDs will be inserted. Face enrollment data is not changed by importing the roster.</p><div class="actions"><button class="btn primary" id="confirm-import" ${parsed.rows.length?'':'disabled'}>Import ${parsed.rows.length} employees</button></div><div id="import-progress" class="import-progress hidden"><div id="import-progress-bar" class="import-progress-bar"></div></div><p id="import-status" class="muted small"></p></div>`;
   $('#cancel-import').onclick = () => panel.innerHTML = '';
   $('#confirm-import').onclick = async () => {
     const btn = $('#confirm-import'),
-      status = $('#import-status');
+      status = $('#import-status'),
+      progress = $('#import-progress'),
+      progressBar = $('#import-progress-bar');
     btn.disabled = true;
+    $('#cancel-import').disabled = true;
+    progress.classList.remove('hidden');
     status.textContent = 'Importing employees…';
     try {
-      const result = await importPeople(parsed.rows);
+      const result = await importPeople(parsed.rows, ({
+        completed,
+        total,
+        percent
+      }) => {
+        progressBar.style.width = `${percent}%`;
+        status.textContent = `Uploading to Supabase… ${completed} of ${total} employees (${percent}%)`;
+      });
+      progressBar.style.width = '100%';
       status.textContent = `Successfully imported/updated ${result.count} employees.`;
       await people();
     } catch (err) {

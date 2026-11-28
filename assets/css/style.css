@@ -421,6 +421,22 @@ tbody tr:last-child td {
   margin: 12px 0;
 }
 
+.import-progress {
+  height: 10px;
+  margin-top: 15px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #dfe7f0;
+}
+
+.import-progress-bar {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--blue);
+  transition: width 0.2s ease;
+}
+
 .danger {
   color: var(--red);
 }

@@ -334,6 +334,32 @@ tbody tr:last-child td {
   margin-top: 18px;
 }
 
+.people-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  gap: 10px;
+}
+
+.people-filters .form-control {
+  width: 100%;
+  min-width: 0;
+  flex: initial;
+}
+
+.people-filters #people-search {
+  grid-column: span 2;
+}
+
+.people-filters #people-clear-filters {
+  width: 100%;
+  min-height: 42px;
+}
+
+.table-scroll-hint {
+  display: none;
+}
+
 .filter-toolbar input,
 .filter-toolbar select,
 .toolbar input,
@@ -549,6 +575,15 @@ tbody tr:last-child td {
   .section-head {
     align-items: flex-start;
   }
+
+  .people-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .people-filters #people-search,
+  .people-filters #people-clear-filters {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 600px) {
@@ -660,8 +695,27 @@ tbody tr:last-child td {
     grid-template-columns: 1fr;
   }
 
-  .row-actions {
-    min-width: 185px;
+  .people-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .people-table {
+    min-width: 920px;
+  }
+
+  .table-scroll-hint {
+    display: block;
+    margin: 14px 0 8px;
+  }
+
+  .people-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .people-filters #people-search,
+  .people-filters #people-clear-filters {
+    grid-column: 1 / -1;
   }
 
   .top-actions {
@@ -677,6 +731,15 @@ tbody tr:last-child td {
   .section-head > .actions > .btn,
   .section-head > .actions > label.btn {
     flex-basis: 100%;
+  }
+
+  .people-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .people-filters #people-search,
+  .people-filters #people-clear-filters {
+    grid-column: auto;
   }
 
   .stat-value {

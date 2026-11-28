@@ -139,7 +139,7 @@ function attendanceTable(rows) {
 async function people() {
   const rows = await listPeople();
   content.innerHTML =
-    `<div class="section-head"><div><h3>Employee register</h3><p class="muted small">Import the employee master list from Excel, then enroll faces individually.</p></div><div class="actions"><button class="btn" id="download-template">Download template</button><label class="btn" for="employee-file">Choose Excel file</label><input id="employee-file" type="file" accept=".xlsx,.xls" hidden><button class="btn" id="add-person">Add employee</button></div></div><div id="import-panel"></div><div class="toolbar filter-toolbar"><input id="people-search" class="form-control" type="search" placeholder="Search employee or ID"><select id="people-department" class="form-control"><option value="">All departments</option></select><select id="people-position" class="form-control"><option value="">All positions</option></select><select id="people-status" class="form-control"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select><select id="people-page-size" class="form-control"><option value="50">50 per page</option><option value="300">300 per page</option><option value="500">500 per page</option></select></div><p id="people-count" class="muted small"></p><div id="people-table"></div><div id="people-pagination"></div><div id="modal"></div>`;
+    `<div class="section-head"><div><h3>Employee register</h3><p class="muted small">Import the employee master list from Excel, then enroll faces individually.</p></div><div class="actions"><button class="btn" id="download-template">Download template</button><label class="btn" for="employee-file">Choose Excel file</label><input id="employee-file" type="file" accept=".xlsx,.xls" hidden><button class="btn" id="add-person">Add employee</button></div></div><div id="import-panel"></div><div class="toolbar filter-toolbar people-filters"><input id="people-search" class="form-control" type="search" aria-label="Search employees" placeholder="Search employee or ID"><select id="people-department" class="form-control" aria-label="Filter by department"><option value="">All departments</option></select><select id="people-position" class="form-control" aria-label="Filter by position"><option value="">All positions</option></select><select id="people-status" class="form-control" aria-label="Filter by status"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select><select id="people-page-size" class="form-control" aria-label="Employees per page"><option value="50">50 per page</option><option value="300">300 per page</option><option value="500">500 per page</option></select><button class="btn" id="people-clear-filters" type="button">Clear filters</button></div><p id="people-count" class="muted small"></p><div id="people-table"></div><div id="people-pagination"></div><div id="modal"></div>`;
 
   let currentPage = 1;
   const uniqueDepartments = [...new Set(rows.map(r => r.department).filter(Boolean))].sort();
@@ -179,7 +179,7 @@ async function people() {
     $('#people-count').textContent =
       `${filtered.length} employee${filtered.length === 1 ? '' : 's'} found`;
     $('#people-table').innerHTML = pageRows.length ?
-      `<div class="table-wrap"><table><thead><tr><th>Employee ID</th><th>First name</th><th>Last name</th><th>Department</th><th>Position</th><th>Face enrollment</th><th>Status</th><th>Actions</th></tr></thead><tbody>${pageRows.map(r=>`<tr><td>${escapeHTML(r.employee_number)}</td><td>${escapeHTML(r.first_name||'')}</td><td>${escapeHTML(r.last_name||'')}</td><td>${escapeHTML(r.department)}</td><td>${escapeHTML(r.position)}</td><td>${r.face_enrolled?'<span class="status">Enrolled</span>':'<span class="muted">Not enrolled</span>'}</td><td>${r.active?'Active':'Inactive'}</td><td><div class="row-actions"><button class="btn" data-enroll="${escapeHTML(r.id)}">${r.face_enrolled?'Re-enroll':'Enroll face'}</button><button class="btn" data-edit-person="${escapeHTML(r.id)}">Edit</button><button class="btn danger-button" data-delete-person="${escapeHTML(r.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>` :
+      `<p class="table-scroll-hint muted small">Swipe horizontally to see all employee details and actions.</p><div class="table-wrap people-table-wrap"><table class="people-table"><thead><tr><th>Employee ID</th><th>First name</th><th>Last name</th><th>Department</th><th>Position</th><th>Face enrollment</th><th>Status</th><th>Actions</th></tr></thead><tbody>${pageRows.map(r=>`<tr><td>${escapeHTML(r.employee_number)}</td><td>${escapeHTML(r.first_name||'')}</td><td>${escapeHTML(r.last_name||'')}</td><td>${escapeHTML(r.department)}</td><td>${escapeHTML(r.position)}</td><td>${r.face_enrolled?'<span class="status">Enrolled</span>':'<span class="muted">Not enrolled</span>'}</td><td>${r.active?'Active':'Inactive'}</td><td><div class="row-actions"><button class="btn" data-enroll="${escapeHTML(r.id)}">${r.face_enrolled?'Re-enroll':'Enroll face'}</button><button class="btn" data-edit-person="${escapeHTML(r.id)}">Edit</button><button class="btn danger-button" data-delete-person="${escapeHTML(r.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>` :
       '<div class="card empty">No employees match the selected filters.</div>';
     $('#people-pagination').innerHTML =
       `<div class="pagination"><button class="btn" id="people-prev" ${currentPage === 1 ? 'disabled' : ''}>Previous</button><span>Page ${currentPage} of ${totalPages}</span><button class="btn" id="people-next" ${currentPage === totalPages ? 'disabled' : ''}>Next</button></div>`;
@@ -224,6 +224,15 @@ async function people() {
       currentPage = 1;
       renderPeopleTable();
     });
+    $('#people-clear-filters').onclick = () => {
+      $('#people-search').value = '';
+      $('#people-department').value = '';
+      $('#people-position').value = '';
+      $('#people-status').value = '';
+      $('#people-page-size').value = '50';
+      currentPage = 1;
+      renderPeopleTable();
+    };
   });
   renderPeopleTable();
   $('#download-template').onclick = downloadEmployeeTemplate;

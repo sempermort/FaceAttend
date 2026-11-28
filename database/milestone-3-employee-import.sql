@@ -17,3 +17,28 @@ alter table public.attendance
 drop policy if exists "authenticated roster delete" on public.people;
 create policy "authenticated roster delete" on public.people
   for delete to authenticated using (true);
+
+insert into storage.buckets (id, name, public)
+values ('face-enrollment', 'face-enrollment', false)
+on conflict (id) do update set public = false;
+
+drop policy if exists "face enrollment owner upload" on storage.objects;
+create policy "face enrollment owner upload" on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'face-enrollment'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "face enrollment owner read" on storage.objects;
+create policy "face enrollment owner read" on storage.objects
+  for select to authenticated using (
+    bucket_id = 'face-enrollment'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "face enrollment owner delete" on storage.objects;
+create policy "face enrollment owner delete" on storage.objects
+  for delete to authenticated using (
+    bucket_id = 'face-enrollment'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );

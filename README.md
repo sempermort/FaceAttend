@@ -6,7 +6,7 @@ A mobile-first attendance web app starter using HTML, CSS, vanilla JavaScript ES
 - Responsive dashboard and navigation
 - Supabase email/password login wiring
 - People roster UI and Supabase CRUD for roster insert/list
-- Consent-based enrollment photos and a DeepFace attendance API scaffold
+- Consent-based enrollment photos and a JavaScript attendance API with a private DeepFace worker
 - Today's attendance list
 - CSV export for today's records
 - Starter PostgreSQL schema and RLS
@@ -23,29 +23,38 @@ Use a local static web server (not `file://`):
 - VS Code Live Server, or
 - `python -m http.server 8000` then open `http://localhost:8000`.
 
-## DeepFace attendance verification
+## Attendance verification backend
 
-The Attendance page performs a 1:1 check against the selected active employee's enrollment photo and records attendance only after a match. Face verification runs in a separate Python API; the browser never receives the Supabase service-role key. Captures are sent to that API for verification and are not stored in attendance records or intentionally retained after the request.
+The Attendance page performs a 1:1 check against the selected active employee's enrollment photo and records attendance only after a match. The public API is Node.js; it validates the signed-in Supabase session, reads the private enrollment photo, and records the result. A private Python worker retains DeepFace matching and the existing probabilistic anti-spoof check. The browser never receives the Supabase service-role key, and neither service intentionally stores captured attendance images.
 
-1. Apply the latest `database/milestone-3-employee-import.sql` migration and ensure employees have consented enrollment photos.
-2. In `backend`, create a virtual environment, install `requirements.txt`, and copy `.env.example` to `.env`. Fill in the Supabase URL, publishable key, and service-role key in the backend `.env` only.
+1. Apply `database/milestone-3-employee-import.sql` and ensure employees have consented enrollment photos.
+2. In `backend`, create the environment file if you do not already have one. Set the Supabase URL, publishable key, service-role key, and a long random `FACE_VERIFICATION_TOKEN`. Keep `.env` private; never put the service-role key or worker token in browser code.
    ```powershell
    cd backend
+   if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+   ```
+3. In a terminal from `backend`, install the Python worker dependencies and run the worker:
+   ```powershell
    py -m venv .venv
    .\.venv\Scripts\Activate.ps1
    pip install -r requirements.txt
-   Copy-Item .env.example .env
+   uvicorn main:app --reload --host 127.0.0.1 --port 8002
    ```
-3. Run locally from the `backend` folder with `uvicorn main:app --reload --host 127.0.0.1 --port 8001`. The first verification downloads the DeepFace model weights and may take time; the backend needs outbound network access and enough disk space.
-4. Add the exact frontend origin to `ALLOWED_ORIGINS`, then set `DEEPFACE_API_URL` in `src/config/supabase.js` to the backend URL. For remote use, deploy the Docker image in `backend/Dockerfile` to a host that supports Python containers, configure its environment variables, and use an HTTPS API URL.
+4. In a second terminal from `backend`, install the Node.js 20+ dependencies and start the JavaScript API:
+   ```powershell
+   npm install
+   npm start
+   ```
+   The Node API listens on `http://localhost:8001`; the Python worker listens privately on `http://127.0.0.1:8002`. Both load the same backend `.env` file. The first face check may download DeepFace model weights and take time.
+5. Add the exact frontend origin to `ALLOWED_ORIGINS` in `backend/.env`. The default allows `http://localhost:8000`; add the origin used by VS Code Live Server or your deployed site as needed. For a deployed frontend, deploy the Node API at a public HTTPS URL, set that URL in `ATTENDANCE_API_URL` in `src/config/supabase.js`, and allow the deployed frontend origin in `ALLOWED_ORIGINS`.
 
-To run the container locally from the repository root, build with `docker build -t faceattend-deepface backend` and start it with `docker run --env-file backend/.env -p 8001:8000 faceattend-deepface`.
+The Python worker must stay private and be reachable only by the Node API. In a cloud deployment, use the platform's private service networking and set the same `FACE_VERIFICATION_TOKEN` on both services. For Docker, build `backend/Dockerfile.node` for the public Node API and `backend/Dockerfile` for the Python worker; attach both to a private Docker network, publish only the Node API port, and set `FACE_VERIFICATION_URL` on the Node service to the worker's private address.
 
 DeepFace code is MIT-licensed, but downloaded recognition and anti-spoof model weights may have separate terms; check the selected weights' license before commercial use. The image anti-spoof check is probabilistic and is not guaranteed liveness detection. This feature is experimental: validate it with your camera, lighting, and workforce before relying on it, obtain informed consent, define retention/deletion controls, secure the backend, and maintain an operational non-biometric attendance alternative. The existing starter RLS policies are not production-ready multi-tenant controls.
 
 ## Important limitations
 - CSV export currently covers today's attendance only; XLSX is planned.
-- The verification backend must be deployed and `DEEPFACE_API_URL` configured before face attendance can run.
+- Both the JavaScript API and private face-verification worker must be running; hosted frontends must use the deployed HTTPS API URL rather than `localhost`.
 - Face matching and anti-spoofing are probabilistic; neither guarantees identity or liveness.
 
 ## Milestone 2 — Employee registration & enrollment photo
@@ -54,7 +63,7 @@ DeepFace code is MIT-licensed, but downloaded recognition and anti-spoof model w
 - The roster shows enrollment status and an Enroll/Re-enroll action.
 - Enrollment requests explicit confirmation and captures a still photo using the phone's front camera.
 - Captured enrollment photos are uploaded to the private `face-enrollment` Storage bucket under a user-scoped folder; the database stores enrollment status and photo path metadata.
-- The photo is used as the reference for the DeepFace 1:1 verification API described above. Enrollment alone does not verify identity.
+- The photo is used as the reference for the private DeepFace worker described above. Enrollment alone does not verify identity.
 
 ### Apply the Milestone 2 SQL
 

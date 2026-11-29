@@ -2,12 +2,12 @@ import {
   getSupabase
 } from './supabaseClient.js';
 import {
-  DEEPFACE_API_URL
+  ATTENDANCE_API_URL
 } from '../config/supabase.js';
 
 export async function recordFaceAttendance(personId, imageBlob) {
-  if (!DEEPFACE_API_URL) {
-    throw new Error('DeepFace API is not configured. Set DEEPFACE_API_URL in src/config/supabase.js after deploying the backend.');
+  if (!ATTENDANCE_API_URL) {
+    throw new Error('Attendance API is not configured. Set ATTENDANCE_API_URL in src/config/supabase.js.');
   }
 
   const db = await getSupabase();
@@ -25,13 +25,24 @@ export async function recordFaceAttendance(personId, imageBlob) {
   formData.append('employee_id', personId);
   formData.append('image', imageBlob, 'attendance-check.jpg');
 
-  const response = await fetch(`${DEEPFACE_API_URL.replace(/\/$/, '')}/attendance/verify`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${session.access_token}`
-    },
-    body: formData
-  });
+  const apiUrl = `${ATTENDANCE_API_URL.replace(/\/$/, '')}/attendance/verify`;
+  let response;
+  try {
+    response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.access_token}`
+      },
+      body: formData
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error(
+        `Cannot reach the attendance API at ${apiUrl}. Check that the JavaScript backend is running, the API URL is correct, and its CORS settings allow this website.`,
+      );
+    }
+    throw error;
+  }
   let result;
   try {
     result = await response.json();

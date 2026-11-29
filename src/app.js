@@ -23,7 +23,7 @@ import {
 } from './utils/excelExport.js';
 import {
   SUPABASE_CONFIGURED,
-  DEEPFACE_API_URL
+  ATTENDANCE_API_URL
 } from './config/supabase.js';
 const $ = s => document.querySelector(s);
 const app = $('#app'),
@@ -432,9 +432,9 @@ async function attendance() {
   const enrolledPeople = people.filter(person =>
     person.active && person.face_enrolled && person.face_enrollment_path
   );
-  const apiConfigured = Boolean(DEEPFACE_API_URL);
+  const apiConfigured = Boolean(ATTENDANCE_API_URL);
   content.innerHTML =
-    `<div class="card"><h3>Face verification attendance</h3><div class="notice">Select an enrolled employee for a 1:1 face match. The captured image is sent to your configured private DeepFace backend and is not stored in attendance records. Its image anti-spoof check is probabilistic, not a guarantee of liveness; use appropriate consent and a non-biometric attendance alternative.</div>${!apiConfigured?'<p class="danger small">Verification is not available until DEEPFACE_API_URL is set in src/config/supabase.js and the backend is deployed.</p>':''}<label for="attendance-employee">Employee<select class="form-control" id="attendance-employee" ${enrolledPeople.length?'':'disabled'}><option value="">Select an enrolled employee</option>${enrolledPeople.map(person=>`<option value="${escapeHTML(person.id)}">${escapeHTML(person.employee_number)} — ${escapeHTML(personName(person))}</option>`).join('')}</select></label>${enrolledPeople.length?'':'<p class="muted small">No active employees with enrollment photos are available. Enroll a person from the People page first.</p>'}<div class="camera-box"><video id="camera-video" autoplay playsinline muted></video><p id="camera-placeholder">Camera preview will appear here</p></div><canvas id="camera-canvas" hidden></canvas><div class="actions"><button class="btn" id="start-camera" ${enrolledPeople.length && apiConfigured?'':'disabled'}>Start camera</button><button class="btn" id="stop-camera" disabled>Stop camera</button><button class="btn primary" id="verify-attendance" disabled>Verify & record attendance</button></div><p id="camera-msg" class="muted small" role="status">Camera access requires HTTPS and permission.</p></div>`;
+    `<div class="card"><h3>Face verification attendance</h3><div class="notice">Select an enrolled employee for a 1:1 face match. The captured image is sent to your configured JavaScript attendance API and private face-verification worker; it is not stored in attendance records. Its image anti-spoof check is probabilistic, not a guarantee of liveness; use appropriate consent and a non-biometric attendance alternative.</div>${!apiConfigured?'<p class="danger small">Verification is not available until ATTENDANCE_API_URL is set in src/config/supabase.js and the backend is deployed.</p>':''}<label for="attendance-employee">Employee<select class="form-control" id="attendance-employee" ${enrolledPeople.length?'':'disabled'}><option value="">Select an enrolled employee</option>${enrolledPeople.map(person=>`<option value="${escapeHTML(person.id)}">${escapeHTML(person.employee_number)} — ${escapeHTML(personName(person))}</option>`).join('')}</select></label>${enrolledPeople.length?'':'<p class="muted small">No active employees with enrollment photos are available. Enroll a person from the People page first.</p>'}<div class="camera-box"><video id="camera-video" autoplay playsinline muted></video><p id="camera-placeholder">Camera preview will appear here</p></div><canvas id="camera-canvas" hidden></canvas><div class="actions"><button class="btn" id="start-camera" ${enrolledPeople.length && apiConfigured?'':'disabled'}>Start camera</button><button class="btn" id="stop-camera" disabled>Stop camera</button><button class="btn primary" id="verify-attendance" disabled>Verify & record attendance</button></div><p id="camera-msg" class="muted small" role="status">Camera access requires HTTPS and permission.</p></div>`;
   const video = $('#camera-video');
   const employeeSelect = $('#attendance-employee');
   const startButton = $('#start-camera');

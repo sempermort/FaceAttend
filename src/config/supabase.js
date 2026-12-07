@@ -3,5 +3,4 @@
 export const SUPABASE_URL = 'https://frvsmqpimatjrdguuxsf.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_a954atageyfbOw55uRtnpA_3g-HSOgM';
 export const SUPABASE_CONFIGURED = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
-// Local Node.js API. Use the deployed HTTPS API URL when the site is hosted remotely.
-export const ATTENDANCE_API_URL = 'http://localhost:8001';
+export const ATTENDANCE_API_URL = 'https://faceattend-api-yvrx.onrender.com';
